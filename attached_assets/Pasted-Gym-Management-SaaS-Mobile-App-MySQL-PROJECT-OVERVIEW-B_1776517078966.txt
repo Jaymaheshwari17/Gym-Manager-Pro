@@ -1,0 +1,209 @@
+Gym Management SaaS Mobile App (MySQL)
+📌 PROJECT OVERVIEW
+
+Build a production-ready Gym Management Mobile App (SaaS-level) with:
+
+Scalable backend architecture
+Clean modular code
+Secure authentication
+Modern mobile UI/UX
+Strict validation (frontend + backend)
+Zero data inconsistency
+
+The system should manage:
+
+Members
+Trainers
+Payments
+Workout Plans
+Diet Plans
+Attendance
+Progress tracking
+🔐 1. AUTHENTICATION & ROLE SYSTEM (STRICT)
+Roles:
+Owner (Admin)
+Trainer
+Member
+Authentication:
+Login using:
+Email OR Phone + Password
+Use JWT-based authentication
+Rules:
+❌ No registration page for Trainer & Member
+✅ Only Owner can create accounts
+Auto-detect role after login:
+Owner → Admin Dashboard
+Trainer → Trainer Dashboard
+Member → Member Dashboard
+🧱 2. DATABASE DESIGN (MySQL – RELATIONAL)
+Users
+id BIGINT AUTO_INCREMENT PRIMARY KEY,
+name VARCHAR(100) NOT NULL,
+email VARCHAR(150) UNIQUE,
+phone VARCHAR(15) UNIQUE,
+password VARCHAR(255) NOT NULL,
+role ENUM('owner','trainer','member') NOT NULL,
+created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+Trainers
+id BIGINT AUTO_INCREMENT PRIMARY KEY,
+user_id BIGINT,
+specialization VARCHAR(255),
+FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+Members
+id BIGINT AUTO_INCREMENT PRIMARY KEY,
+user_id BIGINT,
+trainer_id BIGINT,
+joining_date DATE,
+status ENUM('active','inactive') DEFAULT 'active',
+FOREIGN KEY (user_id) REFERENCES users(id),
+FOREIGN KEY (trainer_id) REFERENCES trainers(id)
+WorkoutPlans
+id BIGINT AUTO_INCREMENT PRIMARY KEY,
+member_id BIGINT,
+trainer_id BIGINT,
+day_of_week VARCHAR(10),
+exercises JSON,
+notes TEXT,
+FOREIGN KEY (member_id) REFERENCES members(id),
+FOREIGN KEY (trainer_id) REFERENCES trainers(id)
+DietPlans
+id BIGINT AUTO_INCREMENT PRIMARY KEY,
+member_id BIGINT,
+trainer_id BIGINT,
+day_of_week VARCHAR(10),
+meals JSON,
+FOREIGN KEY (member_id) REFERENCES members(id),
+FOREIGN KEY (trainer_id) REFERENCES trainers(id)
+Payments
+id BIGINT AUTO_INCREMENT PRIMARY KEY,
+member_id BIGINT,
+amount DECIMAL(10,2),
+status ENUM('paid','due') DEFAULT 'due',
+due_date DATE,
+paid_date DATE,
+FOREIGN KEY (member_id) REFERENCES members(id)
+Progress
+id BIGINT AUTO_INCREMENT PRIMARY KEY,
+member_id BIGINT,
+date DATE DEFAULT CURRENT_DATE,
+weight DECIMAL(5,2),
+FOREIGN KEY (member_id) REFERENCES members(id)
+Attendance
+id BIGINT AUTO_INCREMENT PRIMARY KEY,
+member_id BIGINT,
+date DATE,
+status ENUM('present','absent') DEFAULT 'present',
+marked_by ENUM('member','trainer','owner') DEFAULT 'member',
+UNIQUE(member_id, date),
+FOREIGN KEY (member_id) REFERENCES members(id)
+🔗 3. RELATIONSHIPS (STRICT)
+One Trainer → Many Members
+One Member → One Trainer
+Member linked via trainer_id
+Workout/Diet linked via member_id + trainer_id
+Payments, Progress, Attendance → linked to Member
+✅ 4. FORM VALIDATION (STRICT)
+Rules:
+Name → required (min 3 characters)
+Email → valid & unique (if provided)
+Phone → 10 digits & unique (if provided)
+Password → minimum 6 characters
+UI Behavior:
+Inline error messages
+Disable submit button if invalid
+Prevent duplicate users
+❌ 5. CORE BUSINESS LOGIC
+Account Creation (Owner Only):
+Owner creates Trainer → auto-create User
+Owner creates Member → auto-create User
+UI Requirement:
+Show login credentials in a colorful card UI
+Name
+Email / Phone
+Password
+Trainer Assignment:
+Owner assigns Trainer via dropdown
+Save trainer_id in Members table
+🔄 6. LOGIN FLOW
+Trainer & Member → LOGIN ONLY
+No signup screen
+Login using:
+Email + Password OR
+Phone + Password
+Auto role-based redirection
+🐛 7. MULTIPLE INPUT FIX
+UI:
+➕ Add Exercise
+➕ Add Meal
+Storage:
+["Pushups - 3 sets", "Squats - 4 sets"]
+📊 8. OWNER DASHBOARD
+Summary:
+Total Members
+Active Members
+Total Revenue
+Pending Payments
+Member Listing:
+Member Name
+Phone / Email
+Trainer Name
+Joining Date
+Payment Status
+Amount Due
+Features:
+Search
+Filter
+Sort
+Colors:
+Green → Paid
+Red → Due
+💰 9. PAYMENT MANAGEMENT
+Owner can:
+Mark payment as Paid
+View history
+Auto Logic:
+If due_date < current_date → status = Due
+🔔 10. NOTIFICATIONS
+Payment reminder
+Workout reminder
+🏋️ 11. TRAINER DASHBOARD
+Show ONLY assigned members
+Trainer can:
+Add/Edit Workout Plan
+Add/Edit Diet Plan
+📈 12. MEMBER DASHBOARD
+Show:
+Trainer Name
+Today’s Workout
+Today’s Diet
+Payment Status
+Features:
+Weight tracking
+Graph (weekly/monthly)
+🧾 13. ATTENDANCE SYSTEM
+Member:
+Mark attendance daily
+Trainer & Owner:
+View attendance
+Owner:
+Override attendance
+Table:
+Member Name
+Date
+Status
+Marked By
+UI:
+Green → Present
+Red → Absent
+🎨 14. UI/UX REQUIREMENTS
+Modern mobile UI
+Card-based design
+Clean spacing
+Icons
+Tabs:
+Dashboard
+Members
+Payments
+Plans
+Profile
+Dark mode support
