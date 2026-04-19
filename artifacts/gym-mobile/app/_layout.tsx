@@ -23,10 +23,13 @@ const queryClient = new QueryClient();
 
 function RootLayoutNav() {
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="login" options={{ headerShown: false }} />
+    <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
+      <Stack.Screen name="login" options={{ headerShown: false, animation: "none" }} />
+      <Stack.Screen name="owner-auth" options={{ headerShown: false }} />
+      <Stack.Screen name="trainer-login" options={{ headerShown: false }} />
+      <Stack.Screen name="member-login" options={{ headerShown: false }} />
       <Stack.Screen name="register" options={{ headerShown: false }} />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: "none" }} />
     </Stack>
   );
 }

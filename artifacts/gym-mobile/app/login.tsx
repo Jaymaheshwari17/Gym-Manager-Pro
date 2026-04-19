@@ -1,234 +1,276 @@
 import { Feather } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
-  ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Input } from "@/components/ui/Input";
-import { useAuth } from "@/context/AuthContext";
-import { useGymData } from "@/context/GymDataContext";
-import { useColors } from "@/hooks/useColors";
 
-const DEMO_CREDS = [
-  { role: "Owner", cred: "owner@gym.com / owner123", color: "#7C3AED" },
-  { role: "Trainer", cred: "alex@gym.com / trainer123", color: "#2563EB" },
-  { role: "Member", cred: "jordan@email.com / member123", color: "#059669" },
-];
+const DARK = "#0D1117";
+const CARD = "#161B22";
+const BORDER = "#30363D";
 
-export default function LoginScreen() {
-  const colors = useColors();
+const ROLES = [
+  {
+    key: "owner",
+    label: "Owner",
+    sub: "Full Control",
+    icon: "shield",
+    color: "#22C55E",
+    bg: "#22C55E18",
+    border: "#22C55E40",
+    route: "/owner-auth",
+  },
+  {
+    key: "trainer",
+    label: "Trainer",
+    sub: "Manage Plans",
+    icon: "star",
+    color: "#F59E0B",
+    bg: "#F59E0B18",
+    border: "#F59E0B40",
+    route: "/trainer-login",
+  },
+  {
+    key: "member",
+    label: "Member",
+    sub: "My Fitness Journey",
+    icon: "users",
+    color: "#3B82F6",
+    bg: "#3B82F618",
+    border: "#3B82F640",
+    route: "/member-login",
+  },
+] as const;
+
+export default function RoleSelectScreen() {
   const insets = useSafeAreaInsets();
-  const { login } = useAuth();
-  const { authenticate } = useGymData();
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const handleLogin = async () => {
-    setError("");
-    if (!identifier.trim()) { setError("Email or phone is required"); return; }
-    if (!password.trim()) { setError("Password is required"); return; }
-
-    setLoading(true);
-    try {
-      const result = authenticate(identifier, password);
-      if (!result) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        setError("Invalid credentials. Please try again.");
-        return;
-      }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      const token = `jwt_${result.user.role}_${result.user.id}_${Date.now()}`;
-      await login(token, result.user);
-      router.replace("/(tabs)");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const topPad = Platform.OS === "web" ? 60 : insets.top + 8;
+  const botPad = Platform.OS === "web" ? 32 : insets.bottom + 16;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <LinearGradient
+      colors={["#0D1117", "#0F1923", "#111827"]}
+      style={{ flex: 1 }}
     >
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1, paddingTop: topPad }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: 24, gap: 28, paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 24 }}>
+      <View style={{ flex: 1, paddingTop: topPad, paddingBottom: botPad, paddingHorizontal: 24 }}>
 
-          {/* Header */}
-          <View style={{ alignItems: "center", gap: 16 }}>
-            <LinearGradient
-              colors={["#2563EB", "#1D4ED8"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{
-                width: 76,
-                height: 76,
-                borderRadius: 22,
-                alignItems: "center",
-                justifyContent: "center",
-                shadowColor: "#2563EB",
-                shadowOffset: { width: 0, height: 10 },
-                shadowOpacity: 0.4,
-                shadowRadius: 20,
-                elevation: 10,
-              }}
-            >
-              <Feather name="activity" size={36} color="#fff" />
-            </LinearGradient>
-            <View style={{ alignItems: "center", gap: 4 }}>
-              <Text style={{ fontSize: 30, fontFamily: "Inter_700Bold", color: colors.foreground }}>GymPro</Text>
-              <Text style={{ fontSize: 14, fontFamily: "Inter_400Regular", color: colors.mutedForeground }}>
-                Sign in to your account
-              </Text>
-            </View>
-          </View>
-
-          {/* Form Card */}
+        {/* Logo + Brand */}
+        <View style={{ alignItems: "center", marginBottom: 40 }}>
           <View
             style={{
-              backgroundColor: colors.card,
-              borderRadius: 20,
-              padding: 22,
-              gap: 16,
-              borderWidth: 1,
-              borderColor: colors.border,
-              shadowColor: "#2563EB",
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.08,
-              shadowRadius: 20,
-              elevation: 4,
-            }}
-          >
-            <Input
-              label="Email or Phone"
-              value={identifier}
-              onChangeText={v => { setIdentifier(v); setError(""); }}
-              placeholder="Enter email or phone number"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 13, fontFamily: "Inter_500Medium", color: colors.mutedForeground }}>Password</Text>
-              <View style={{ position: "relative" }}>
-                <Input
-                  value={password}
-                  onChangeText={v => { setPassword(v); setError(""); }}
-                  placeholder="Enter your password"
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                />
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={{ position: "absolute", right: 14, top: 12 }}
-                  activeOpacity={0.7}
-                >
-                  <Feather name={showPassword ? "eye-off" : "eye"} size={18} color={colors.mutedForeground} />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {error ? (
-              <View style={{ backgroundColor: "#FEE2E2", borderRadius: 10, padding: 10, flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Feather name="alert-circle" size={14} color={colors.destructive} />
-                <Text style={{ fontSize: 13, fontFamily: "Inter_400Regular", color: colors.destructive, flex: 1 }}>{error}</Text>
-              </View>
-            ) : null}
-
-            {/* Gradient Sign In Button */}
-            <TouchableOpacity
-              onPress={handleLogin}
-              disabled={loading}
-              activeOpacity={0.85}
-              style={{ borderRadius: 12, overflow: "hidden", opacity: loading ? 0.7 : 1 }}
-            >
-              <LinearGradient
-                colors={["#2563EB", "#1D4ED8"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{ paddingVertical: 16, alignItems: "center", justifyContent: "center" }}
-              >
-                <Text style={{ fontSize: 16, fontFamily: "Inter_700Bold", color: "#fff" }}>
-                  {loading ? "Signing in..." : "Sign In"}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-
-          {/* Register link */}
-          <TouchableOpacity
-            onPress={() => router.push("/register")}
-            activeOpacity={0.7}
-            style={{
-              borderRadius: 12,
-              borderWidth: 1.5,
-              borderColor: "#7C3AED40",
-              backgroundColor: "#7C3AED08",
-              paddingVertical: 14,
+              width: 88,
+              height: 88,
+              borderRadius: 44,
+              borderWidth: 2,
+              borderColor: "#22C55E50",
               alignItems: "center",
-              flexDirection: "row",
               justifyContent: "center",
-              gap: 8,
+              marginBottom: 20,
+              shadowColor: "#22C55E",
+              shadowOffset: { width: 0, height: 0 },
+              shadowOpacity: 0.3,
+              shadowRadius: 20,
             }}
           >
-            <Feather name="home" size={16} color="#7C3AED" />
-            <Text style={{ fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#7C3AED" }}>
-              Register New Gym
-            </Text>
-          </TouchableOpacity>
+            <LinearGradient
+              colors={["#22C55E20", "#22C55E08"]}
+              style={{
+                width: 80,
+                height: 80,
+                borderRadius: 40,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Feather name="activity" size={36} color="#22C55E" />
+            </LinearGradient>
+          </View>
 
-          {/* Demo Credentials */}
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 11, fontFamily: "Inter_600SemiBold", color: colors.mutedForeground, textAlign: "center", letterSpacing: 1.2, textTransform: "uppercase" }}>
-              Demo Credentials
-            </Text>
-            <View style={{ gap: 6 }}>
-              {DEMO_CREDS.map((item) => (
-                <TouchableOpacity
-                  key={item.role}
-                  onPress={() => {
-                    const [id, pass] = item.cred.split(" / ");
-                    setIdentifier(id);
-                    setPassword(pass);
-                    setError("");
-                  }}
-                  activeOpacity={0.7}
+          <Text
+            style={{
+              fontSize: 34,
+              fontFamily: "Inter_700Bold",
+              color: "#F0F6FF",
+              letterSpacing: 6,
+              marginBottom: 6,
+            }}
+          >
+            GYMPRO
+          </Text>
+          <Text
+            style={{
+              fontSize: 13,
+              fontFamily: "Inter_400Regular",
+              color: "#8B949E",
+              letterSpacing: 1,
+              marginBottom: 10,
+            }}
+          >
+            Premium Gym Management
+          </Text>
+          {/* Green underline accent */}
+          <View style={{ width: 40, height: 2.5, borderRadius: 2, backgroundColor: "#22C55E" }} />
+        </View>
+
+        {/* Role Select Label */}
+        <Text
+          style={{
+            fontSize: 15,
+            fontFamily: "Inter_500Medium",
+            color: "#8B949E",
+            textAlign: "center",
+            marginBottom: 20,
+            letterSpacing: 0.5,
+          }}
+        >
+          Select Your Role
+        </Text>
+
+        {/* Top 2 cards: Owner + Trainer */}
+        <View style={{ flexDirection: "row", gap: 14, marginBottom: 14 }}>
+          {ROLES.slice(0, 2).map((role) => (
+            <TouchableOpacity
+              key={role.key}
+              onPress={() => router.push(role.route)}
+              activeOpacity={0.8}
+              style={{ flex: 1 }}
+            >
+              <View
+                style={{
+                  backgroundColor: CARD,
+                  borderRadius: 16,
+                  borderWidth: 1.5,
+                  borderColor: role.border,
+                  padding: 20,
+                  alignItems: "center",
+                  gap: 10,
+                }}
+              >
+                <View
                   style={{
-                    backgroundColor: item.color + "12",
-                    borderRadius: 10,
-                    padding: 10,
-                    flexDirection: "row",
+                    width: 54,
+                    height: 54,
+                    borderRadius: 27,
+                    backgroundColor: role.bg,
                     alignItems: "center",
-                    justifyContent: "space-between",
-                    borderWidth: 1,
-                    borderColor: item.color + "25",
+                    justifyContent: "center",
+                    shadowColor: role.color,
+                    shadowOffset: { width: 0, height: 0 },
+                    shadowOpacity: 0.4,
+                    shadowRadius: 12,
                   }}
                 >
-                  <Text style={{ fontSize: 13, fontFamily: "Inter_700Bold", color: item.color }}>{item.role}</Text>
-                  <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: colors.mutedForeground }}>{item.cred}</Text>
-                </TouchableOpacity>
-              ))}
+                  <Feather name={role.icon as any} size={24} color={role.color} />
+                </View>
+                <Text style={{ fontSize: 16, fontFamily: "Inter_700Bold", color: "#F0F6FF" }}>
+                  {role.label}
+                </Text>
+                <Text style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: "#8B949E", textAlign: "center" }}>
+                  {role.sub}
+                </Text>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: role.color,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginTop: 4,
+                    shadowColor: role.color,
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: 0.5,
+                    shadowRadius: 8,
+                  }}
+                >
+                  <Feather name="arrow-right" size={18} color="#fff" />
+                </View>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Member card - full width */}
+        <TouchableOpacity
+          onPress={() => router.push(ROLES[2].route)}
+          activeOpacity={0.8}
+        >
+          <View
+            style={{
+              backgroundColor: CARD,
+              borderRadius: 16,
+              borderWidth: 1.5,
+              borderColor: ROLES[2].border,
+              paddingHorizontal: 20,
+              paddingVertical: 18,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 16,
+            }}
+          >
+            <View
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 26,
+                backgroundColor: ROLES[2].bg,
+                alignItems: "center",
+                justifyContent: "center",
+                shadowColor: ROLES[2].color,
+                shadowOffset: { width: 0, height: 0 },
+                shadowOpacity: 0.4,
+                shadowRadius: 10,
+              }}
+            >
+              <Feather name="users" size={22} color={ROLES[2].color} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 17, fontFamily: "Inter_700Bold", color: "#F0F6FF" }}>
+                {ROLES[2].label}
+              </Text>
+              <Text style={{ fontSize: 13, fontFamily: "Inter_400Regular", color: "#8B949E" }}>
+                {ROLES[2].sub}
+              </Text>
+            </View>
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: ROLES[2].color,
+                alignItems: "center",
+                justifyContent: "center",
+                shadowColor: ROLES[2].color,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.5,
+                shadowRadius: 8,
+              }}
+            >
+              <Feather name="arrow-right" size={18} color="#fff" />
             </View>
           </View>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </TouchableOpacity>
+
+        {/* Footer note */}
+        <Text
+          style={{
+            fontSize: 12,
+            fontFamily: "Inter_400Regular",
+            color: "#4B5563",
+            textAlign: "center",
+            marginTop: 28,
+            lineHeight: 18,
+            paddingHorizontal: 12,
+          }}
+        >
+          Members are added by the gym owner directly — no self-registration needed.
+        </Text>
+      </View>
+    </LinearGradient>
   );
 }
