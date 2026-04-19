@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useMemo, useState } from "react";
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
@@ -22,6 +21,7 @@ import { useGymData } from "@/context/GymDataContext";
 import { useColors } from "@/hooks/useColors";
 
 type Tab = "members" | "trainers";
+type StatusFilter = "all" | "active" | "inactive";
 
 function AddTrainerModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const colors = useColors();
@@ -104,6 +104,7 @@ function AddMemberModal({ visible, onClose }: { visible: boolean; onClose: () =>
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [joiningDate, setJoiningDate] = useState(new Date().toISOString().split("T")[0]);
   const [selectedTrainerId, setSelectedTrainerId] = useState<number | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [credential, setCredential] = useState<{ name: string; identifier: string; password: string } | null>(null);
@@ -115,6 +116,7 @@ function AddMemberModal({ visible, onClose }: { visible: boolean; onClose: () =>
     if (email.trim() && !/\S+@\S+\.\S+/.test(email)) e.email = "Invalid email";
     if (phone.trim() && phone.trim().length !== 10) e.phone = "Phone must be 10 digits";
     if (!password.trim() || password.trim().length < 6) e.password = "Password must be at least 6 characters";
+    if (!joiningDate.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(joiningDate)) e.joiningDate = "Enter date as YYYY-MM-DD";
     if (email.trim() && members.some(m => m.email === email.trim())) e.email = "Email already exists";
     if (phone.trim() && members.some(m => m.phone === phone.trim())) e.phone = "Phone already exists";
     setErrors(e);
@@ -132,7 +134,7 @@ function AddMemberModal({ visible, onClose }: { visible: boolean; onClose: () =>
       phone: phone.trim() || null,
       trainerId: selectedTrainerId,
       trainerName: trainer?.name ?? null,
-      joiningDate: new Date().toISOString().split("T")[0],
+      joiningDate: joiningDate.trim(),
       status: "active",
       password: password.trim(),
     });
@@ -142,6 +144,7 @@ function AddMemberModal({ visible, onClose }: { visible: boolean; onClose: () =>
 
   const reset = () => {
     setName(""); setEmail(""); setPhone(""); setPassword(""); setSelectedTrainerId(null);
+    setJoiningDate(new Date().toISOString().split("T")[0]);
     setErrors({}); setCredential(null); onClose();
   };
 
@@ -165,9 +168,32 @@ function AddMemberModal({ visible, onClose }: { visible: boolean; onClose: () =>
               <Input label="Email" value={email} onChangeText={setEmail} placeholder="member@email.com" keyboardType="email-address" autoCapitalize="none" error={errors.email} />
               <Input label="Phone (10 digits)" value={phone} onChangeText={setPhone} placeholder="9876543210" keyboardType="phone-pad" error={errors.phone} />
               <Input label="Password *" value={password} onChangeText={setPassword} placeholder="Min 6 characters" secureTextEntry error={errors.password} />
-              <View style={{ gap: 4 }}>
+              <Input
+                label="Joining Date *"
+                value={joiningDate}
+                onChangeText={setJoiningDate}
+                placeholder="YYYY-MM-DD"
+                error={errors.joiningDate}
+                keyboardType="numbers-and-punctuation"
+              />
+
+              <View style={{ gap: 6 }}>
                 <Text style={{ fontSize: 13, fontFamily: "Inter_500Medium", color: colors.mutedForeground }}>Assign Trainer</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  <TouchableOpacity
+                    onPress={() => setSelectedTrainerId(null)}
+                    style={{
+                      paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8,
+                      backgroundColor: selectedTrainerId === null ? colors.secondary : colors.secondary,
+                      borderWidth: 1.5,
+                      borderColor: selectedTrainerId === null ? colors.mutedForeground : colors.border,
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: selectedTrainerId === null ? colors.foreground : colors.mutedForeground }}>
+                      None
+                    </Text>
+                  </TouchableOpacity>
                   {trainers.map(t => (
                     <TouchableOpacity
                       key={t.id}
@@ -187,6 +213,7 @@ function AddMemberModal({ visible, onClose }: { visible: boolean; onClose: () =>
                   ))}
                 </View>
               </View>
+
               <Button title="Add Member" onPress={handleSave} fullWidth size="lg" style={{ marginTop: 8 }} />
             </View>
           )}
@@ -202,21 +229,30 @@ export default function OwnerMembers() {
   const { members, trainers, updateMember } = useGymData();
   const [tab, setTab] = useState<Tab>("members");
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [trainerFilter, setTrainerFilter] = useState<number | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const [addMemberVisible, setAddMemberVisible] = useState(false);
   const [addTrainerVisible, setAddTrainerVisible] = useState(false);
 
-  const filteredMembers = useMemo(() =>
-    members.filter(m =>
-      m.name.toLowerCase().includes(search.toLowerCase()) ||
-      (m.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
-      (m.phone ?? "").includes(search)
-    ), [members, search]);
+  const filteredMembers = useMemo(() => {
+    return members
+      .filter(m =>
+        m.name.toLowerCase().includes(search.toLowerCase()) ||
+        (m.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
+        (m.phone ?? "").includes(search)
+      )
+      .filter(m => statusFilter === "all" || m.status === statusFilter)
+      .filter(m => trainerFilter === null || m.trainerId === trainerFilter);
+  }, [members, search, statusFilter, trainerFilter]);
 
   const filteredTrainers = useMemo(() =>
     trainers.filter(t =>
       t.name.toLowerCase().includes(search.toLowerCase()) ||
       (t.email ?? "").toLowerCase().includes(search.toLowerCase())
     ), [trainers, search]);
+
+  const hasActiveFilters = statusFilter !== "all" || trainerFilter !== null;
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const botPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -226,13 +262,30 @@ export default function OwnerMembers() {
       <View style={{ paddingTop: topPad + 8, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: colors.background }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <Text style={{ fontSize: 24, fontFamily: "Inter_700Bold", color: colors.foreground }}>People</Text>
-          <TouchableOpacity
-            onPress={() => tab === "members" ? setAddMemberVisible(true) : setAddTrainerVisible(true)}
-            style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}
-            activeOpacity={0.7}
-          >
-            <Feather name="plus" size={20} color="#fff" />
-          </TouchableOpacity>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {tab === "members" && (
+              <TouchableOpacity
+                onPress={() => setShowFilters(!showFilters)}
+                style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  backgroundColor: hasActiveFilters ? colors.primary + "20" : colors.secondary,
+                  alignItems: "center", justifyContent: "center",
+                  borderWidth: hasActiveFilters ? 1.5 : 0,
+                  borderColor: hasActiveFilters ? colors.primary : "transparent",
+                }}
+                activeOpacity={0.7}
+              >
+                <Feather name="filter" size={18} color={hasActiveFilters ? colors.primary : colors.foreground} />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={() => tab === "members" ? setAddMemberVisible(true) : setAddTrainerVisible(true)}
+              style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}
+              activeOpacity={0.7}
+            >
+              <Feather name="plus" size={20} color="#fff" />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Tabs */}
@@ -240,7 +293,7 @@ export default function OwnerMembers() {
           {(["members", "trainers"] as Tab[]).map(t => (
             <TouchableOpacity
               key={t}
-              onPress={() => setTab(t)}
+              onPress={() => { setTab(t); setShowFilters(false); }}
               style={{ flex: 1, paddingVertical: 8, borderRadius: 8, backgroundColor: tab === t ? colors.card : "transparent", alignItems: "center" }}
               activeOpacity={0.7}
             >
@@ -252,7 +305,7 @@ export default function OwnerMembers() {
         </View>
 
         {/* Search */}
-        <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: colors.card, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, gap: 8, marginBottom: showFilters && tab === "members" ? 12 : 0 }}>
           <Feather name="search" size={16} color={colors.mutedForeground} />
           <TextInput
             style={{ flex: 1, paddingVertical: 10, fontSize: 14, fontFamily: "Inter_400Regular", color: colors.foreground }}
@@ -267,12 +320,100 @@ export default function OwnerMembers() {
             </TouchableOpacity>
           )}
         </View>
+
+        {/* Filters Panel */}
+        {showFilters && tab === "members" && (
+          <View style={{ gap: 10, paddingTop: 4 }}>
+            {/* Status Filter */}
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: colors.mutedForeground }}>Status</Text>
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                {(["all", "active", "inactive"] as StatusFilter[]).map(s => (
+                  <TouchableOpacity
+                    key={s}
+                    onPress={() => setStatusFilter(s)}
+                    style={{
+                      paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8,
+                      backgroundColor: statusFilter === s ? colors.primary : colors.secondary,
+                      borderWidth: 1,
+                      borderColor: statusFilter === s ? colors.primary : colors.border,
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: statusFilter === s ? "#fff" : colors.foreground, textTransform: "capitalize" }}>
+                      {s}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Trainer Filter */}
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: colors.mutedForeground }}>Trainer</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  <TouchableOpacity
+                    onPress={() => setTrainerFilter(null)}
+                    style={{
+                      paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8,
+                      backgroundColor: trainerFilter === null ? colors.primary : colors.secondary,
+                      borderWidth: 1,
+                      borderColor: trainerFilter === null ? colors.primary : colors.border,
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: trainerFilter === null ? "#fff" : colors.foreground }}>All</Text>
+                  </TouchableOpacity>
+                  {trainers.map(t => (
+                    <TouchableOpacity
+                      key={t.id}
+                      onPress={() => setTrainerFilter(t.id === trainerFilter ? null : t.id)}
+                      style={{
+                        paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8,
+                        backgroundColor: trainerFilter === t.id ? colors.primary : colors.secondary,
+                        borderWidth: 1,
+                        borderColor: trainerFilter === t.id ? colors.primary : colors.border,
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: trainerFilter === t.id ? "#fff" : colors.foreground }}>{t.name}</Text>
+                    </TouchableOpacity>
+                  ))}
+                  <TouchableOpacity
+                    onPress={() => setTrainerFilter(-1)}
+                    style={{
+                      paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8,
+                      backgroundColor: trainerFilter === -1 ? colors.primary : colors.secondary,
+                      borderWidth: 1,
+                      borderColor: trainerFilter === -1 ? colors.primary : colors.border,
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: trainerFilter === -1 ? "#fff" : colors.foreground }}>Unassigned</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </View>
+
+            {hasActiveFilters && (
+              <TouchableOpacity
+                onPress={() => { setStatusFilter("all"); setTrainerFilter(null); }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" }}
+                activeOpacity={0.7}
+              >
+                <Feather name="x" size={12} color={colors.destructive} />
+                <Text style={{ fontSize: 12, fontFamily: "Inter_500Medium", color: colors.destructive }}>Clear filters</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: botPad + 80, gap: 8 }} showsVerticalScrollIndicator={false}>
         {tab === "members" ? (
           filteredMembers.length === 0 ? (
-            <EmptyState icon="users" title="No members found" subtitle="Add your first member using the + button" />
+            <EmptyState icon="users" title={hasActiveFilters ? "No members match filters" : "No members found"} subtitle={hasActiveFilters ? "Try adjusting your filters" : "Add your first member using the + button"} />
           ) : filteredMembers.map(m => (
             <Card key={m.id}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -320,6 +461,9 @@ export default function OwnerMembers() {
                     {t.email ?? t.phone ?? "No contact"}
                   </Text>
                   <Text style={{ fontSize: 12, fontFamily: "Inter_400Regular", color: colors.mutedForeground }}>{t.specialization}</Text>
+                  <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: colors.mutedForeground }}>
+                    {members.filter(m => m.trainerId === t.id).length} member(s) assigned
+                  </Text>
                 </View>
                 <Badge label="Trainer" variant="primary" />
               </View>

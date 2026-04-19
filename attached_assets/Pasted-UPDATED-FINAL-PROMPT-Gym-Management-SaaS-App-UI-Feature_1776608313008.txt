@@ -1,0 +1,153 @@
+UPDATED FINAL PROMPT – Gym Management SaaS App (UI + Features Enhanced)
+📌 PROJECT OVERVIEW
+
+Build a modern, production-ready Gym Management SaaS Mobile App with:
+
+Clean architecture (scalable)
+MySQL database
+JWT authentication
+Premium dark UI (like given design)
+Zero data inconsistency
+Role-based dashboards
+🔐 1. AUTH SYSTEM (UPDATED)
+Login:
+Email OR Phone + Password
+JWT आधारित authentication
+Rules:
+Owner → Register + Login
+Trainer & Member → ONLY Login (no register)
+Redirect:
+Owner → Owner Dashboard
+Trainer → Trainer Dashboard
+Member → Member Dashboard
+🧑‍💼 2. OWNER REGISTRATION (IMPORTANT UI)
+Show as Card UI:
+Fields:
+Name
+Email
+Gym Name
+Phone
+Password
+
+👉 Stylish card-based register screen (premium look)
+
+🔑 3. LOGIN PAGE (UI IMPROVEMENT)
+Changes:
+Improve color contrast (dark gradient + glow effect)
+Better button UI (gradient button)
+Input focus animation
+Show demo credentials as cards (already good)
+📊 4. DASHBOARD IMPROVEMENT
+Fix:
+
+👉 Top section:
+
+Show logged-in user name instead of "Gym Owner"
+
+Example:
+
+Good Morning,
+Jay Maheshwari
+
+👉 Logout button:
+
+Move to top-right OR keep in Profile (recommended both)
+👥 5. MEMBERS LIST (IMPORTANT)
+Add Features:
+Search (name/email/phone)
+Filter:
+Active / Inactive
+Trainer-wise
+Pagination:
+10 / 20 / 50 per page
+UI:
+Clean cards (already good)
+Add:
+Status toggle (Active/Inactive)
+Trainer name
+Joining date
+➕ 6. ADD MEMBER FORM (ENHANCED)
+Fields:
+Name
+Email
+Phone
+Password
+Joining Date
+Assign Trainer (optional → show “None” if not selected)
+💰 PAYMENT PLAN UI (IMPORTANT ADD)
+Show predefined plans:
+1 Month → ₹1500
+3 Months → ₹3500
+6 Months → ₹6000
+12 Months → ₹9000
+Add:
+Discount (optional input)
+Final Amount (auto calculate)
+Logic:
+Final Amount = Plan Price - Discount
+
+👉 Show real-time calculation UI
+
+🧾 7. PROFILE SYSTEM (IMPROVED)
+Add:
+Profile Photo Upload
+Edit Profile
+Show:
+Name
+Email
+Phone
+Role
+Gym Name (Owner only)
+🔄 8. PROFILE CONTROL (IMPORTANT LOGIC)
+Trainer profile → controlled by Owner
+Member profile → controlled by Owner
+Member can only:
+View profile
+Update limited fields (optional)
+🏋️ 9. TRAINER DASHBOARD
+Show ONLY assigned members
+Trainer can:
+Add Workout Plan
+Add Diet Plan
+📈 10. MEMBER DASHBOARD
+Show:
+Trainer Name
+Workout Plan
+Diet Plan
+Payment Status
+Attendance
+🧾 11. ATTENDANCE SYSTEM
+Member:
+Mark daily attendance
+Trainer & Owner:
+View attendance
+Owner:
+Override attendance
+📸 12. PROFILE IMAGE SYSTEM
+Features:
+Upload profile image
+Store in server (or cloud)
+Show circular avatar UI
+🎨 13. UI/UX (FINAL TOUCH)
+Dark theme (like current design)
+Smooth animations
+Glassmorphism cards
+Gradient buttons
+Bottom navigation (already good)
+
+Tabs:
+
+Dashboard
+People
+Payments
+Attendance
+Profile
+🎯 FINAL FLOW
+Owner registers → creates account
+Owner logs in
+Owner creates Trainer & Member
+Trainer logs in → sees assigned members
+Member logs in → sees dashboard
+Payment plan + discount auto calculation
+Attendance tracked daily
+Profile images supported

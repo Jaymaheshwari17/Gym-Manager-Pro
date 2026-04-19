@@ -1,6 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
+export interface OwnerProfile {
+  name: string;
+  email: string;
+  phone: string;
+  gymName: string;
+  password: string;
+}
+
 export interface GymMember {
   id: number;
   userId: number;
@@ -29,6 +37,8 @@ export interface Payment {
   memberId: number;
   memberName: string;
   amount: number;
+  planMonths: number | null;
+  discount: number;
   status: "paid" | "due";
   dueDate: string;
   paidDate: string | null;
@@ -81,6 +91,7 @@ export interface ProgressRecord {
 }
 
 interface GymDataContextType {
+  ownerProfile: OwnerProfile;
   members: GymMember[];
   trainers: GymTrainer[];
   payments: Payment[];
@@ -89,6 +100,8 @@ interface GymDataContextType {
   attendance: AttendanceRecord[];
   progress: ProgressRecord[];
   isLoading: boolean;
+  registerOwner: (profile: OwnerProfile) => Promise<{ success: boolean; error?: string }>;
+  updateOwnerProfile: (updates: Partial<OwnerProfile>) => Promise<void>;
   addMember: (member: Omit<GymMember, "id">) => Promise<void>;
   addTrainer: (trainer: Omit<GymTrainer, "id">) => Promise<void>;
   updateMember: (id: number, updates: Partial<GymMember>) => Promise<void>;
@@ -106,12 +119,11 @@ interface GymDataContextType {
 
 const GymDataContext = createContext<GymDataContextType>({} as GymDataContextType);
 
-const OWNER_USER = {
-  id: 1,
+const DEFAULT_OWNER: OwnerProfile = {
   name: "Gym Owner",
   email: "owner@gym.com",
   phone: "9000000000",
-  role: "owner" as const,
+  gymName: "GymPro Fitness",
   password: "owner123",
 };
 
@@ -130,9 +142,9 @@ const today = new Date().toISOString().split("T")[0];
 const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
 
 const defaultPayments: Payment[] = [
-  { id: 1, memberId: 1, memberName: "Jordan Blake", amount: 2500, status: "paid", dueDate: "2026-04-30", paidDate: "2026-04-01" },
-  { id: 2, memberId: 2, memberName: "Morgan Lee", amount: 3000, status: "due", dueDate: "2026-04-20", paidDate: null },
-  { id: 3, memberId: 3, memberName: "Riley Park", amount: 2500, status: "due", dueDate: "2026-04-15", paidDate: null },
+  { id: 1, memberId: 1, memberName: "Jordan Blake", amount: 2500, planMonths: 1, discount: 0, status: "paid", dueDate: "2026-04-30", paidDate: "2026-04-01" },
+  { id: 2, memberId: 2, memberName: "Morgan Lee", amount: 3000, planMonths: 3, discount: 500, status: "due", dueDate: "2026-04-20", paidDate: null },
+  { id: 3, memberId: 3, memberName: "Riley Park", amount: 2500, planMonths: 1, discount: 0, status: "due", dueDate: "2026-04-15", paidDate: null },
 ];
 
 const defaultWorkoutPlans: WorkoutPlan[] = [
@@ -217,6 +229,7 @@ async function saveData<T>(key: string, data: T[]): Promise<void> {
 }
 
 export function GymDataProvider({ children }: { children: React.ReactNode }) {
+  const [ownerProfile, setOwnerProfile] = useState<OwnerProfile>(DEFAULT_OWNER);
   const [members, setMembers] = useState<GymMember[]>([]);
   const [trainers, setTrainers] = useState<GymTrainer[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -227,7 +240,8 @@ export function GymDataProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   const reload = useCallback(async () => {
-    const [m, t, p, wp, dp, att, prog] = await Promise.all([
+    const [ownerStored, m, t, p, wp, dp, att, prog] = await Promise.all([
+      AsyncStorage.getItem("gym_owner_profile"),
       loadData<GymMember>("gym_members", defaultMembers),
       loadData<GymTrainer>("gym_trainers", defaultTrainers),
       loadData<Payment>("gym_payments", defaultPayments),
@@ -236,6 +250,7 @@ export function GymDataProvider({ children }: { children: React.ReactNode }) {
       loadData<AttendanceRecord>("gym_attendance", defaultAttendance),
       loadData<ProgressRecord>("gym_progress", defaultProgress),
     ]);
+    if (ownerStored) setOwnerProfile(JSON.parse(ownerStored));
     setMembers(m);
     setTrainers(t);
     setPayments(p);
@@ -255,6 +270,22 @@ export function GymDataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     reload().finally(() => setIsLoading(false));
   }, [reload]);
+
+  const registerOwner = useCallback(async (profile: OwnerProfile): Promise<{ success: boolean; error?: string }> => {
+    const existing = await AsyncStorage.getItem("gym_owner_profile");
+    if (existing) {
+      return { success: false, error: "An owner account already exists. Please sign in." };
+    }
+    await AsyncStorage.setItem("gym_owner_profile", JSON.stringify(profile));
+    setOwnerProfile(profile);
+    return { success: true };
+  }, []);
+
+  const updateOwnerProfile = useCallback(async (updates: Partial<OwnerProfile>) => {
+    const updated = { ...ownerProfile, ...updates };
+    await AsyncStorage.setItem("gym_owner_profile", JSON.stringify(updated));
+    setOwnerProfile(updated);
+  }, [ownerProfile]);
 
   const addMember = useCallback(async (member: Omit<GymMember, "id">) => {
     const newMember = { ...member, id: nextMemberId++ };
@@ -348,35 +379,38 @@ export function GymDataProvider({ children }: { children: React.ReactNode }) {
     const id = identifier.trim().toLowerCase();
     const pass = password.trim();
 
-    // Check owner
-    if ((id === OWNER_USER.email.toLowerCase() || id === OWNER_USER.phone) && pass === OWNER_USER.password) {
-      return { user: { id: OWNER_USER.id, name: OWNER_USER.name, email: OWNER_USER.email, phone: OWNER_USER.phone, role: OWNER_USER.role as "owner" } };
+    // Check owner (registered or default)
+    const emailMatch = ownerProfile.email.toLowerCase() === id;
+    const phoneMatch = ownerProfile.phone === identifier.trim();
+    if ((emailMatch || phoneMatch) && pass === ownerProfile.password) {
+      return { user: { id: 1, name: ownerProfile.name, email: ownerProfile.email, phone: ownerProfile.phone, role: "owner" as const } };
     }
 
     // Check trainers
     for (const t of trainers) {
-      const emailMatch = t.email && t.email.toLowerCase() === id;
-      const phoneMatch = t.phone && t.phone === identifier.trim();
-      if ((emailMatch || phoneMatch) && pass === t.password) {
+      const em = t.email && t.email.toLowerCase() === id;
+      const ph = t.phone && t.phone === identifier.trim();
+      if ((em || ph) && pass === t.password) {
         return { user: { id: t.userId, name: t.name, email: t.email, phone: t.phone, role: "trainer" as const, trainerId: t.id } };
       }
     }
 
     // Check members
     for (const m of members) {
-      const emailMatch = m.email && m.email.toLowerCase() === id;
-      const phoneMatch = m.phone && m.phone === identifier.trim();
-      if ((emailMatch || phoneMatch) && pass === m.password) {
+      const em = m.email && m.email.toLowerCase() === id;
+      const ph = m.phone && m.phone === identifier.trim();
+      if ((em || ph) && pass === m.password) {
         return { user: { id: m.userId, name: m.name, email: m.email, phone: m.phone, role: "member" as const, memberId: m.id } };
       }
     }
 
     return null;
-  }, [trainers, members]);
+  }, [ownerProfile, trainers, members]);
 
   return (
     <GymDataContext.Provider value={{
-      members, trainers, payments, workoutPlans, dietPlans, attendance, progress, isLoading,
+      ownerProfile, members, trainers, payments, workoutPlans, dietPlans, attendance, progress, isLoading,
+      registerOwner, updateOwnerProfile,
       addMember, addTrainer, updateMember, updateTrainer,
       addPayment, updatePayment,
       upsertWorkoutPlan, upsertDietPlan,
